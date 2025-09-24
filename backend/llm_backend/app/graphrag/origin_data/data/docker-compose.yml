@@ -1,0 +1,62 @@
+version: '3.8'
+services:
+  # 一次性导入服务容器 
+  # 两个服务（neo4j-import 和 neo4j_local）都挂载了同一个数据卷 neo4j_data:/data
+  neo4j-import:
+    image: neo4j:5.22.0
+    volumes:
+      - ./neo4j_admin:/home
+      - neo4j_data:/data
+    command: >
+      neo4j-admin database import full neo4j --overwrite-destination
+      --nodes=Product=/home/product_nodes.csv
+      --nodes=Category=/home/category_nodes.csv
+      --nodes=Supplier=/home/supplier_nodes.csv
+      --nodes=Customer=/home/customer_nodes.csv
+      --nodes=Employee=/home/employee_nodes.csv
+      --nodes=Shipper=/home/shipper_nodes.csv
+      --nodes=Order=/home/order_nodes.csv
+      --nodes=Review=/home/review_nodes.csv
+      --relationships=BELONGS_TO=/home/product_category_edges.csv
+      --relationships=SUPPLIED_BY=/home/product_supplier_edges.csv
+      --relationships=PLACED=/home/customer_order_edges.csv
+      --relationships=PROCESSED=/home/employee_order_edges.csv
+      --relationships=SHIPPED_VIA=/home/order_shipper_edges.csv
+      --relationships=CONTAINS=/home/order_product_edges.csv
+      --relationships=REPORTS_TO=/home/employee_reports_to_edges.csv
+      --relationships=WROTE=/home/customer_review_edges.csv
+      --relationships=ABOUT=/home/review_product_edges.csv
+      --delimiter=","
+      --array-delimiter=";"
+      --skip-bad-relationships=true
+      --skip-duplicate-nodes=true
+    profiles:
+      - import
+
+  neo4j_local:
+    image: neo4j:5.22.0
+    container_name: local_neo4j
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+      - neo4j_plugins:/plugins  # 添加插件卷
+    environment:
+      - NEO4J_AUTH=neo4j/12345678
+      # APOC 插件配置
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+      - NEO4J_dbms_security_procedures_allowlist=apoc.*
+      - NEO4J_apoc_export_file_enabled=true
+      - NEO4J_apoc_import_file_enabled=true
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "password", "RETURN 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  neo4j_data:
+  neo4j_plugins:  # 添加插件卷
+
